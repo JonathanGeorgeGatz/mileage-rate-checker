@@ -1,30 +1,303 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The Mileage Rate Checker — free Google Sheet</title><style>*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#1f2328;font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-main{max-width:860px;margin:0 auto;padding:40px 20px 80px}h1{font-size:34px;line-height:1.15;margin:0 0 6px}h2{font-size:21px;margin:34px 0 8px}
-.kicker{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#2b2f33;font-weight:700;border-left:6px solid #ffc72c;padding-left:8px}.lead{font-size:19px;color:#3b3f45}
-.card{background:#fff;border:1px solid #e2dfd4;border-radius:10px;padding:18px 20px;margin:14px 0}ol li,ul li{margin:6px 0}
-code{background:#efede4;padding:1px 5px;border-radius:4px;font-size:15px}pre{background:#2b2f33;color:#f1efe6;padding:16px;border-radius:10px;overflow:auto;max-height:440px;font-size:13px;line-height:1.45}
-.btn{display:inline-block;background:#2b2f33;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;margin:4px 8px 4px 0}
-.btn.alt{background:#ffc72c;color:#2b2f33}.warn{border-left:5px solid #b3261e}small{color:#5b6168}
-@media (max-width:600px){h1{font-size:28px}main{padding:28px 16px 60px}}</style></head><body><main>
-<div class="kicker">Build It With AI · Episode 30 · free download</div>
-<h1>The Mileage Rate Checker</h1>
-<p class="lead">A Google Sheet that reads your own mileage log and pays every trip at the rate for the day it was <b>driven</b> — 72.5 cents before July 1, 2026, 76 cents on or after — then names who was underpaid and who was overpaid, trip by trip.</p>
-<p><a class="btn" href="Mileage_Rate_Checker_BUNDLE.zip">Download the whole kit (zip)</a><a class="btn alt" href="prompts.html">The three prompts</a><a class="btn alt" href="README.txt">README</a></p>
-<div class="card"><b>The rule it applies</b>
-<ul><li>The IRS set the 2026 business rate at <b>72.5 cents</b> a mile (IR-2025-128, Notice 2026-10).</li>
-<li>In July it raised the rate to <b>76 cents</b> for miles driven <b>on or after July 1, 2026</b> (Announcement 2026-11, IRB 2026-29, July 13, 2026). Miles driven before July 1 stay at 72.5.</li>
-<li>So the rate follows the <b>date driven</b> — never the date a form was submitted or paid.</li>
-<li>Miles come from the odometer when both readings are there. Typed miles that disagree are refused, not guessed. Each trip rounds to the cent, half a cent up.</li></ul></div>
-<h2>Set it up in about five minutes</h2>
-<ol><li>New Google Sheet with a tab named <code>Trips</code> (Date driven, Employee, From, To, Odometer start, Odometer end, Miles, Purpose, Amount paid; optional Date submitted, Rate paid) and a tab named <code>Settings</code> (From, To, Rate per mile). Headers on row 1, any order. Leave out Settings and it uses the 2026 IRS rates and says so.</li>
+<title>The Mileage Rate Checker — free Google Sheet</title>
+<meta name="description" content="Free Google Sheet + Apps Script from Build It With AI, Episode 30: pays every trip at the IRS rate for the date it was driven — 72.5¢ before July 1, 2026, 76¢ on or after.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a7a43'/%3E%3Cpath d='M12 44 H30 L40 22 H54' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='44' r='6' fill='%23f59a23' stroke='%23fff' stroke-width='3'/%3E%3Ccircle cx='54' cy='22' r='6' fill='%23f59a23' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<!-- IDENTITY: "Transit / Wayfinding" — station-sign header, route line hero (72.5¢ line → 76¢ line, interchange July 1), setup as stops, departure-board figures. (11-27 identity rule) -->
+<style>
+:root{
+  --bg:#ebe9e3; --tile:#e2dfd7; --surface:#ffffff; --surface-2:#f4f2ed; --ink:#191c1f; --mute:#4f565d; --dim:#7a8188; --line:#d6d2c8;
+  --plate:#1b1f23; --plate-ink:#ffffff; --plate-mute:#b9c0c6;
+  --green:#0a7a43; --green-line:#0f9150; --green-soft:#dcefe3; --orange:#b45309; --orange-line:#f08a1c; --orange-soft:#fdebd6;
+  --good:#127a45; --good-bg:#e1f2e8; --bad:#b3261e; --bad-bg:#fbe7e5; --warn:#9a5b05; --warn-bg:#fcefd9;
+  --f:"Gill Sans","Gill Sans MT","Seravek","Trebuchet MS",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --m:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:8px; --shadow:0 1px 0 rgba(0,0,0,.04),0 8px 22px -14px rgba(20,24,28,.35);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#131618; --tile:#1a1e21; --surface:#1d2226; --surface-2:#252b30; --ink:#eef1f3; --mute:#aab3ba; --dim:#7c868e; --line:#30373d;
+  --plate:#0b0d0f; --plate-ink:#ffffff; --plate-mute:#9aa4ac;
+  --green:#3fcf85; --green-line:#2fbf71; --green-soft:#12301f; --orange:#ffab57; --orange-line:#ff9a3c; --orange-soft:#33220f;
+  --good:#45c98a; --good-bg:#11291c; --bad:#ff7b72; --bad-bg:#341716; --warn:#f0b04f; --warn-bg:#30230e;
+  --shadow:0 1px 0 rgba(0,0,0,.3),0 10px 26px -14px rgba(0,0,0,.7);}}
+:root[data-theme=dark]{
+  --bg:#131618; --tile:#1a1e21; --surface:#1d2226; --surface-2:#252b30; --ink:#eef1f3; --mute:#aab3ba; --dim:#7c868e; --line:#30373d;
+  --plate:#0b0d0f; --plate-ink:#ffffff; --plate-mute:#9aa4ac;
+  --green:#3fcf85; --green-line:#2fbf71; --green-soft:#12301f; --orange:#ffab57; --orange-line:#ff9a3c; --orange-soft:#33220f;
+  --good:#45c98a; --good-bg:#11291c; --bad:#ff7b72; --bad-bg:#341716; --warn:#f0b04f; --warn-bg:#30230e;
+  --shadow:0 1px 0 rgba(0,0,0,.3),0 10px 26px -14px rgba(0,0,0,.7);}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:17px/1.55 var(--f);-webkit-font-smoothing:antialiased;
+  background:linear-gradient(90deg,var(--tile) 1px,transparent 1px) 0 0/56px 28px,linear-gradient(var(--tile) 1px,transparent 1px) 0 0/56px 28px,var(--bg)}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+@media(min-width:760px){.wrap{padding:0 28px}}
+/* station header */
+.bar{background:var(--plate);color:var(--plate-ink);border-bottom:6px solid var(--green-line);box-shadow:inset 0 -6px 0 0 var(--green-line),0 6px 0 0 var(--orange-line)}
+.bar .wrap{display:flex;align-items:center;gap:12px;min-height:60px}
+.bullet{flex:none;width:34px;height:34px;border-radius:50%;background:var(--green-line);display:grid;place-items:center;color:#fff;font:700 15px var(--f);box-shadow:0 0 0 3px var(--plate),0 0 0 5px rgba(255,255,255,.25)}
+.bar b{font-size:18px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.sp{flex:1}
+.pill{font:600 13px var(--f);color:#d8f3e3;border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:4px 11px;white-space:nowrap}
+.pill:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green-line);margin-right:7px;vertical-align:1px}
+.bar a{color:var(--plate-mute);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+.bar a:hover{color:#fff}
+.tbtn{appearance:none;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:8px;padding:6px 11px;font:700 14px var(--f);cursor:pointer}
+@media(max-width:700px){.hide-s{display:none}}
+/* hero */
+.hero{padding:34px 0 10px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font:700 13px var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--plate-ink);background:var(--plate);border-radius:6px;padding:6px 12px}
+.eyebrow i{width:10px;height:10px;border-radius:50%;background:var(--orange-line)}
+h1{font-size:clamp(34px,5.6vw,58px);line-height:1.02;letter-spacing:-.01em;margin:16px 0 12px;font-weight:700}
+.lead{font-size:clamp(17px,2vw,20px);color:var(--mute);max-width:62ch;margin:0}
+.lead b{color:var(--ink)}
+/* the route line (signature) */
+.route{margin:26px 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.route .plate{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:center;background:var(--plate);color:var(--plate-ink);padding:10px 16px}
+.route .plate b{font-size:16px;letter-spacing:.02em}
+.route .plate span{font-size:14px;color:var(--plate-mute)}
+.lines{display:flex;gap:14px;flex-wrap:wrap}
+.lines em{font-style:normal;display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:14px;color:var(--plate-ink)}
+.lines em s{text-decoration:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:11px;color:#fff}
+.map{padding:18px 16px 6px;overflow-x:auto}
+.track{position:relative;min-width:760px;height:140px}
+.seg{position:absolute;top:58px;height:12px;border-radius:6px}
+.seg.g{left:2%;width:48%;background:var(--green-line)}
+.seg.o{left:50%;width:48%;background:var(--orange-line)}
+.stop{position:absolute;top:50px;width:28px;margin-left:-14px;text-align:center}
+.stop .dot{width:28px;height:28px;border-radius:50%;background:var(--surface);border:5px solid var(--green-line);box-sizing:border-box}
+.stop.o .dot{border-color:var(--orange-line)}
+.stop .mo{position:absolute;top:34px;left:50%;transform:translateX(-50%);font-weight:700;font-size:13px;color:var(--mute);white-space:nowrap}
+.stop .cnt{position:absolute;bottom:38px;left:50%;transform:translateX(-50%);font:700 12px var(--f);white-space:nowrap;color:var(--dim)}
+.stop .cnt b{display:block;font-size:17px;color:var(--ink);line-height:1}
+.stop.miss .dot{box-shadow:0 0 0 4px var(--bad-bg),0 0 0 6px var(--bad)}
+.stop .flag{display:block;color:var(--bad);font-size:11px;font-weight:700}
+.xchg{position:absolute;left:50%;top:42px;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--surface);border:6px solid var(--plate);box-shadow:0 0 0 3px var(--surface);z-index:2}
+.xlabel{position:absolute;left:50%;top:108px;transform:translateX(-50%);background:var(--plate);color:var(--plate-ink);border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;white-space:nowrap;z-index:3}
+.xlabel:after{content:"";position:absolute;left:50%;top:-6px;margin-left:-6px;border:6px solid transparent;border-top:0;border-bottom-color:var(--plate)}
+.mapnote{padding:2px 16px 14px;color:var(--dim);font-size:14px}
+@media(max-width:640px){
+  .map{overflow:visible;padding:14px 16px 4px}
+  .track{min-width:0;height:auto;display:flex;flex-direction:column;position:relative;padding:4px 0}
+  .track:before{content:"";position:absolute;left:10px;top:18px;bottom:18px;width:10px;border-radius:5px;background:linear-gradient(var(--green-line) 0 50%,var(--orange-line) 50% 100%)}
+  .seg{display:none}
+  .stop{position:relative;left:auto!important;top:auto;margin:0;width:auto;display:flex;align-items:center;gap:12px;min-height:40px;text-align:left}
+  .stop .dot{flex:none;width:30px;height:30px;order:0}
+  .stop .mo{order:1} .stop .cnt{order:2}
+  .acts .btn{flex:1 1 auto;justify-content:center}
+  .stop .mo{position:static;transform:none;width:36px;font-size:15px;color:var(--ink)}
+  .stop .cnt{position:static;transform:none;display:flex;gap:6px;align-items:baseline;font-size:13px}
+  .stop .cnt b{display:inline;font-size:16px}
+  .stop .flag{display:inline}
+  .stop.o{order:20} #st6{order:16}
+  .xchg{display:none}
+  .xlabel{position:relative;left:auto!important;top:auto;transform:none;order:15;align-self:flex-start;margin:6px 0 6px 44px}
+  .xlabel:after{left:-6px;top:50%;margin:-6px 0 0;border:6px solid transparent;border-left:0;border-right-color:var(--plate)}
+}
+/* buttons */
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.btn{appearance:none;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:12px 18px;font:700 16px var(--f);text-decoration:none;cursor:pointer;color:var(--ink);background:var(--surface);border:1px solid var(--line)}
+.btn.go{background:var(--green);color:#fff;border-color:transparent}
+:root[data-theme=dark] .btn.go{color:#06210f}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.go{color:#06210f}}
+.btn.alt{background:var(--orange-soft);border-color:transparent;color:var(--orange)}
+.btn:hover{filter:brightness(1.05)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn .arr{font-size:18px;line-height:1}
+/* signage section headers */
+.sign{display:flex;align-items:center;gap:12px;margin:44px 0 14px}
+.sign .num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:var(--green-line)}
+.sign .num.o{background:var(--orange-line)}
+.sign .num.k{background:var(--plate)}
+.sign h2{margin:0;font-size:clamp(22px,3vw,28px);font-weight:700;letter-spacing:-.005em}
+.sign .to{margin-left:auto;color:var(--dim);font-size:14px;font-weight:600;white-space:nowrap}
+@media(max-width:640px){.sign .to{display:none}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+/* rule board */
+.board{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.rule{padding:18px 20px;display:flex;gap:14px;border-bottom:1px solid var(--line)}
+@media(min-width:820px){.rule:nth-child(odd){border-right:1px solid var(--line)}.rule:nth-last-child(-n+2){border-bottom:0}}
+@media(max-width:819px){.rule:last-child{border-bottom:0}}
+.rule .lb{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;background:var(--plate)}
+.rule .lb.g{background:var(--green-line)} .rule .lb.o{background:var(--orange-line)}
+.rule p{margin:0;font-size:16px;color:var(--mute)} .rule p b{color:var(--ink)}
+/* preview */
+.slots{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:760px){.slots{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.drop{position:relative;display:flex;gap:14px;align-items:center;padding:16px 18px;border:2px dashed var(--line);border-radius:var(--r);background:var(--surface);cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--green-line);background:var(--green-soft)}
+.drop.loaded{border-style:solid;border-color:var(--green-line)}
+.drop .lb{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background:var(--green-line)}
+.drop:nth-child(2) .lb{background:var(--orange-line)}
+.drop h3{margin:0;font-size:17px}
+.drop .hint{color:var(--mute);font-size:14px}
+.drop .cols{font:12px var(--m);color:var(--dim)}
+.drop .state{font-weight:700;font-size:14px;color:var(--good)}
+.drop .state:empty{display:none}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop:focus-within{outline:3px solid var(--green-line);outline-offset:2px}
+.status{margin:10px 0 0;color:var(--dim);font-size:15px}
+.err{display:none;margin:12px 0 0;padding:10px 14px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-weight:600}
+.banner{display:flex;gap:14px;align-items:center;margin:22px 0 14px;padding:14px 18px;border-radius:var(--r);border:2px solid}
+.banner .ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px}
+.banner h3{margin:0;font-size:19px;letter-spacing:.01em}
+.banner p{margin:2px 0 0;color:var(--mute);font-size:15px}
+.banner.ok{background:var(--good-bg);border-color:var(--good)} .banner.ok .ic{background:var(--good)} .banner.ok h3{color:var(--good)}
+.banner.bad{background:var(--bad-bg);border-color:var(--bad)} .banner.bad .ic{background:var(--bad)} .banner.bad h3{color:var(--bad)}
+.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:900px){.boards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dep{background:var(--plate);color:var(--plate-ink);border-radius:var(--r);padding:12px 14px;min-width:0}
+.dep .k{font-size:13px;font-weight:600;color:var(--plate-mute);letter-spacing:.06em;text-transform:uppercase}
+.dep .v{font:700 clamp(22px,3vw,30px)/1.15 var(--f);color:#ffd9a8;font-variant-numeric:tabular-nums;margin-top:4px;overflow-wrap:anywhere}
+.dep.g .v{color:#9ff0c4} .dep.r .v{color:#ffb4ad}
+.dep .d{font-size:13px;color:var(--plate-mute)}
+.sub2{display:flex;align-items:baseline;gap:10px;margin:28px 0 8px}
+.sub2 h3{margin:0;font-size:20px}
+.sub2 .n{font-size:14px;font-weight:700;color:var(--green)}
+.sub2 .why{margin-left:auto;color:var(--dim);font-size:14px}
+@media(max-width:640px){.sub2{flex-wrap:wrap}.sub2 .why{margin-left:0;width:100%}}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;font-weight:700;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--surface-2)}
+th.r,td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.key{font-weight:700}
+td:not(.key):not(.why){white-space:nowrap}
+td.why{color:var(--mute);min-width:240px}
+td code,.mono{font:13px var(--m);color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.tag.under{background:var(--bad-bg);color:var(--bad)} .tag.over{background:var(--orange-soft);color:var(--orange)} .tag.even{background:var(--good-bg);color:var(--good)}
+.tag.set{background:var(--orange-soft);color:var(--orange)} .tag.ref{background:var(--bad-bg);color:var(--bad)}
+.none{padding:14px;color:var(--dim);margin:0}
+.audit{display:flex;flex-wrap:wrap;gap:8px;padding:14px}
+.audit span{font-size:14px;font-weight:700;border-radius:99px;padding:5px 12px}
+.audit .ok{background:var(--good-bg);color:var(--good)} .audit .no{background:var(--bad-bg);color:var(--bad)}
+.grid2{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.hidden{display:none}
+/* setup as stops on a vertical line */
+.stops{list-style:none;margin:0;padding:6px 0 6px 0;position:relative}
+.stops:before{content:"";position:absolute;left:21px;top:22px;bottom:22px;width:8px;border-radius:4px;background:linear-gradient(var(--green-line),var(--orange-line))}
+.stops li{position:relative;padding:16px 0 16px 66px;min-height:64px}
+.stops li:before{counter-increment:st;content:counter(st);position:absolute;left:5px;top:12px;width:40px;height:40px;border-radius:50%;background:var(--surface);border:6px solid var(--plate);display:grid;place-items:center;font-weight:700;font-size:15px;box-sizing:border-box}
+.stops{counter-reset:st}
+.stops li b{color:var(--ink)}
+code{background:var(--surface-2);border:1px solid var(--line);padding:1px 6px;border-radius:5px;font:14px var(--m)}
+.warnplate{display:flex;gap:14px;padding:16px 18px;border-radius:var(--r);background:var(--bad-bg);border:2px solid var(--bad);margin-top:18px}
+.warnplate .ic{flex:none;width:36px;height:36px;border-radius:50%;background:var(--bad);color:#fff;display:grid;place-items:center;font-weight:700}
+.warnplate p{margin:0;font-size:16px}
+.warnplate b{color:var(--bad)}
+/* code block */
+.codebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;background:var(--plate);color:var(--plate-ink);border-radius:var(--r) var(--r) 0 0}
+.codebar .fn{font:600 14px var(--m);color:var(--plate-mute)}
+.codebar .btn{padding:8px 14px;font-size:14px}
+#ok{color:#9ff0c4;font-weight:700}
+pre{margin:0;background:#101315;color:#e7ecef;padding:16px;border-radius:0 0 var(--r) var(--r);overflow:auto;max-height:460px;font:13px/1.5 var(--m)}
+.small{color:var(--dim);font-size:14px}
+.prose p{color:var(--mute);max-width:75ch}
+footer{color:var(--dim);font-size:14px;padding:34px 0 54px;margin-top:44px;border-top:6px solid var(--plate);display:grid;gap:6px}
+footer a{color:var(--mute)}
+.fade{animation:fade .35s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{.bar a,.tbtn,.acts,.slots,.codebar .btn,#runbar{display:none!important} body{background:#fff} .card,.route{box-shadow:none} pre{max-height:none;white-space:pre-wrap;background:#fff;color:#000;border:1px solid #ccc}}
+</style></head><body>
+<header class="bar"><div class="wrap">
+  <span class="bullet" aria-hidden="true">30</span><b>The Mileage Rate Checker</b><span class="pill hide-s">preview runs offline · nothing uploaded</span>
+  <span class="sp"></span>
+  <a class="hide-s" href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">More free tools</a>
+  <button class="tbtn" id="theme" aria-label="Toggle dark mode">◐</button>
+</div></header>
+<main class="wrap">
+<section class="hero">
+  <div class="eyebrow"><i aria-hidden="true"></i>Build It With AI · Episode 30 · free download</div>
+  <h1>The Mileage Rate Checker</h1>
+  <p class="lead">A Google Sheet that reads your own mileage log and pays every trip at the rate for the day it was <b>driven</b> — 72.5 cents before July 1, 2026, 76 cents on or after — then names who was underpaid and who was overpaid, trip by trip.</p>
+  <div class="acts">
+    <a class="btn go" href="Mileage_Rate_Checker_BUNDLE.zip">Download the whole kit (zip) <span class="arr">→</span></a>
+    <a class="btn alt" href="prompts.html">The three prompts</a>
+    <a class="btn" href="README.txt">README</a>
+  </div>
+  <div class="route" aria-label="2026 rate line">
+    <div class="plate"><b>2026 rate line · trips ride the line for the day they were driven</b>
+      <span class="lines"><em><s style="background:var(--green-line)">72½</s>72.5¢ line · Jan 1 – Jun 30</em><em><s style="background:var(--orange-line)">76</s>76¢ line · from Jul 1</em></span></div>
+    <div class="map"><div class="track" id="track">
+      <div class="seg g"></div><div class="seg o"></div>
+      <div class="stop g" id="st0" style="left:2.00%"><span class="cnt" id="sc0"></span><div class="dot"></div><span class="mo">Jan</span></div><div class="stop g" id="st1" style="left:10.73%"><span class="cnt" id="sc1"></span><div class="dot"></div><span class="mo">Feb</span></div><div class="stop g" id="st2" style="left:19.45%"><span class="cnt" id="sc2"></span><div class="dot"></div><span class="mo">Mar</span></div><div class="stop g" id="st3" style="left:28.18%"><span class="cnt" id="sc3"></span><div class="dot"></div><span class="mo">Apr</span></div><div class="stop g" id="st4" style="left:36.91%"><span class="cnt" id="sc4"></span><div class="dot"></div><span class="mo">May</span></div><div class="stop g" id="st5" style="left:45.64%"><span class="cnt" id="sc5"></span><div class="dot"></div><span class="mo">Jun</span></div><div class="stop o" id="st6" style="left:54.36%"><span class="cnt" id="sc6"></span><div class="dot"></div><span class="mo">Jul</span></div><div class="stop o" id="st7" style="left:63.09%"><span class="cnt" id="sc7"></span><div class="dot"></div><span class="mo">Aug</span></div><div class="stop o" id="st8" style="left:71.82%"><span class="cnt" id="sc8"></span><div class="dot"></div><span class="mo">Sep</span></div><div class="stop o" id="st9" style="left:80.55%"><span class="cnt" id="sc9"></span><div class="dot"></div><span class="mo">Oct</span></div><div class="stop o" id="st10" style="left:89.27%"><span class="cnt" id="sc10"></span><div class="dot"></div><span class="mo">Nov</span></div><div class="stop o" id="st11" style="left:98.00%"><span class="cnt" id="sc11"></span><div class="dot"></div><span class="mo">Dec</span></div>
+      <div class="xchg" aria-hidden="true" style="left:50.00%"></div><div class="xlabel" style="left:50.00%">Change here · July 1, 2026</div>
+    </div></div>
+    <div class="mapnote" id="mapnote">Press “Try the sample business” to put the sample's trips on the line — each stop shows trips driven that month; a red ring means a trip there was paid the wrong amount.</div>
+  </div>
+</section>
+
+<div class="sign"><span class="num k">i</span><h2>The rule it applies</h2><span class="to">the IRS rates for 2026</span></div>
+<div class="card board">
+  <div class="rule"><span class="lb g">72½</span><p>The IRS set the 2026 business rate at <b>72.5 cents</b> a mile (IR-2025-128, Notice 2026-10).</p></div>
+  <div class="rule"><span class="lb o">76</span><p>In July it raised the rate to <b>76 cents</b> for miles driven <b>on or after July 1, 2026</b> (Announcement 2026-11, IRB 2026-29, July 13, 2026). Miles driven before July 1 stay at 72.5.</p></div>
+  <div class="rule"><span class="lb">⇢</span><p>So the rate follows the <b>date driven</b> — never the date a form was submitted or paid.</p></div>
+  <div class="rule"><span class="lb">◎</span><p>Miles come from the odometer when both readings are there. Typed miles that disagree are refused, not guessed. Each trip rounds to the cent, half a cent up.</p></div>
+</div>
+
+<div class="sign" id="preview"><span class="num">▶</span><h2>Preview it here first</h2><span class="to">same code as the sheet · runs in your browser</span></div>
+<p class="small" style="margin-top:-6px">This runs the exact <code>mileage.gs</code> printed below on CSV files — the same report the sheet writes to its <code>Mileage Check</code> tab. Nothing is uploaded.</p>
+<div class="slots">
+  <label class="drop" id="droptrips"><input type="file" id="ftrips" accept=".csv,text/csv" aria-label="Choose your Trips CSV">
+    <span class="lb" aria-hidden="true">1</span>
+    <span><h3>Trips (CSV)</h3><span class="hint">Drop the file here or click to choose.</span>
+    <div class="cols">Date driven, Employee, From, To, Odometer start, Odometer end, Miles, Purpose, Amount paid</div><div class="state" id="sttrips"></div></span></label>
+  <label class="drop" id="dropsets"><input type="file" id="fsets" accept=".csv,text/csv" aria-label="Choose your Settings CSV (optional)">
+    <span class="lb" aria-hidden="true">2</span>
+    <span><h3>Settings (CSV, optional)</h3><span class="hint">Leave it out and the 2026 IRS rates are used.</span>
+    <div class="cols">From, To, Rate per mile</div><div class="state" id="stsets"></div></span></label>
+</div>
+<div class="acts" id="runbar">
+  <button class="btn go" id="sample">Try the sample business <span class="arr">→</span></button>
+  <button class="btn" id="run" disabled>Check my files</button>
+  <button class="btn" id="csv" disabled>Download findings (CSV)</button>
+  <button class="btn" id="print" disabled>Print / PDF</button>
+</div>
+<p class="status" id="status">Sample: Fernhollow Home Care (fictional) · 87 trips · 6 drivers.</p>
+<div class="err" id="err" role="alert"></div>
+
+<div id="out" class="hidden">
+  <div class="banner fade" id="banner" role="status"><div class="ic" id="bic">✓</div><div><h3 id="btitle"></h3><p id="bwhy"></p></div></div>
+  <div class="boards fade">
+    <div class="dep g"><div class="k">Trips checked</div><div class="v" id="k_checked">—</div><div class="d" id="k_checkedd"></div></div>
+    <div class="dep"><div class="k">Owed at the right rate</div><div class="v" id="k_owed">—</div><div class="d" id="k_owedd"></div></div>
+    <div class="dep"><div class="k">Actually paid</div><div class="v" id="k_paid">—</div><div class="d" id="k_paidd"></div></div>
+    <div class="dep r"><div class="k">Underpaid, by person</div><div class="v" id="k_under">—</div><div class="d">owed to drivers</div></div>
+    <div class="dep"><div class="k">Overpaid, by person</div><div class="v" id="k_over">—</div><div class="d">paid beyond the rate</div></div>
+    <div class="dep r"><div class="k">Trips paid wrong</div><div class="v" id="k_mism">—</div><div class="d" id="k_mismd"></div></div>
+  </div>
+  <div id="findings">
+    <div class="sub2"><h3>By person</h3><span class="n" id="n_emp"></span><span class="why">paid − owed</span></div>
+    <div class="card tbl fade" id="t_emp"></div>
+    <div class="sub2"><h3>Trips paid the wrong amount</h3><span class="n" id="n_mism"></span><span class="why">owed → paid, and why</span></div>
+    <div class="card tbl fade" id="t_mism"></div>
+  </div>
+  <div class="grid2">
+    <div><div class="sub2"><h3>Count in public</h3><span class="n" id="n_set"></span><span class="why">set aside and refused, by row</span></div><div class="card tbl fade" id="t_set"></div></div>
+    <div><div class="sub2"><h3>Self-audit</h3><span class="n">every run</span></div><div class="card fade" id="selfaudit"></div>
+      <p class="small" id="rates"></p></div>
+  </div>
+</div>
+
+<div class="sign"><span class="num">⇢</span><h2>Set it up in about five minutes</h2><span class="to">four stops</span></div>
+<div class="card" style="padding:8px 20px">
+<ol class="stops">
+<li>New Google Sheet with a tab named <code>Trips</code> (Date driven, Employee, From, To, Odometer start, Odometer end, Miles, Purpose, Amount paid; optional Date submitted, Rate paid) and a tab named <code>Settings</code> (From, To, Rate per mile). Headers on row 1, any order. Leave out Settings and it uses the 2026 IRS rates and says so.</li>
 <li>To try it first: <b>File → Import</b> the two sample CSVs from the zip into those tabs.</li>
 <li><b>Extensions → Apps Script</b>, delete what is there, paste the code below, save.</li>
-<li>Reload the sheet. Use <b>Mileage → Check mileage</b>. It writes a tab called <code>Mileage Check</code>.</li></ol>
-<div class="card warn">If the report's first line says <b>DO NOT TRUST THESE MILEAGE TOTALS</b>, believe it — a header row was unreadable, the rate table was unreadable (then nothing is priced), the rows didn't add up, the money didn't re-add by trip and by person, or more than 10% of rows were refused. The reason is printed beside it.</div>
-<h2>The code (mileage.gs)</h2>
-<p><button class="btn" id="copy">Copy the code</button><small id="ok"></small></p>
+<li>Reload the sheet. Use <b>Mileage → Check mileage</b>. It writes a tab called <code>Mileage Check</code>.</li>
+</ol></div>
+<div class="warnplate"><span class="ic">!</span><p>If the report's first line says <b>DO NOT TRUST THESE MILEAGE TOTALS</b>, believe it — a header row was unreadable, the rate table was unreadable (then nothing is priced), the rows didn't add up, the money didn't re-add by trip and by person, or more than 10% of rows were refused. The reason is printed beside it.</p></div>
+
+<div class="sign"><span class="num o">{ }</span><h2>The code (mileage.gs)</h2><span class="to">paste into Extensions → Apps Script</span></div>
+<div class="codebar"><span class="fn">mileage.gs · 16,361 characters</span><span class="sp" style="flex:1"></span><button class="btn go" id="copy">Copy the code</button><small id="ok"></small></div>
 <pre id="code">/* ============================================================================
    THE MILEAGE RATE CHECKER — Build It With AI, Episode 30 (free giveaway)
    Google Sheets + Apps Script. It reads your own mileage log; it pays, sends and uploads nothing.
@@ -293,11 +566,212 @@ function checkMileage() {
   return R;
 }
 </pre>
-<h2>What it leaves out</h2>
+
+<div class="sign"><span class="num k">–</span><h2>What it leaves out</h2></div>
+<div class="prose">
 <p>Paying the IRS rate is a company choice: the IRS says its standard mileage rates are optional, and federal wage law doesn't require them — though some states, California, Illinois and Massachusetts among them, require employers to reimburse necessary business expenses. The sheet pays every checked trip at <i>your</i> rate table. It doesn't decide what counts as commuting or personal driving, doesn't know fixed-and-variable-rate plans or other countries' rates, and doesn't do taxes. The sample agency, Fernhollow Home Care, is made up. Not tax, legal or payroll advice.</p>
-<p><small>Tested: an independent Python checker, written from the rules alone, matched the sheet on 50,241 fields across 209 runs with zero disagreements; 58 functional checks on the Apps Script; three planted bugs were each caught. Both earlier, wrong builds are in the zip, labeled NOT THE TOOL.</small></p>
-</main><script>
+<p class="small">Tested: an independent Python checker, written from the rules alone, matched the sheet on 50,241 fields across 209 runs with zero disagreements; 58 functional checks on the Apps Script; three planted bugs were each caught. Both earlier, wrong builds are in the zip, labeled NOT THE TOOL.</p>
+</div>
+
+<footer>
+  <div>The preview reads your files in this browser tab and changes nothing; the sheet reads your own log and pays, sends and uploads nothing.</div>
+  <div>Made on <a href="https://www.youtube.com/@jonathangatz" target="_blank" rel="noopener">Build It With AI</a> · <a href="https://jonathangeorgegatz.github.io/tools/" target="_blank" rel="noopener">all the free tools</a></div>
+</footer>
+</main>
+<script id="sampletrips" type="text/plain">Date driven,Employee,From,To,Odometer start,Odometer end,Miles,Purpose,Date submitted,Rate paid,Amount paid
+6/2/2026,Alma Reyes,Client A7,Client F2,"41,216.4","41,255.1",38.7,Client visits,6/12/2026,$0.725,28.06
+6/4/2026,Alma Reyes,Home,Client B7,"41,279.6","41,378.9",99.3,Client visits,6/12/2026,$0.725,71.99
+12/29/2025,Bernard Osei,Office,Client C4,,,54.6,Client visits,6/12/2026,$0.725,39.59
+6/1/2026,Carla Mendes,Client E4,Client H2,"31,072.2","31,120.5",48.3,Client visits and a pharmacy pickup,6/12/2026,$0.725,35.02
+6/3/2026,Desmond Hart,Client G2,Client G7,"52,004.0","52,063.2",59.2,Client visits and a pharmacy pickup,6/12/2026,$0.725,42.92
+6/1/2026,Elena Vasquez,Client G4,Client F4,"18,413.1","18,522.1",109.0,Client visits,6/12/2026,$0.725,79.03
+6/3/2026,Elena Vasquez,Client E7,Client H2,"18,543.2","18,605.1",61.9,Client visits,6/12/2026,$0.725,44.88
+6/5/2026,Carla Mendes,Client E4,Client G4,"31,130.5","31,186.6",56.1,Client visits and a pharmacy pickup,6/19/2026,$0.725,40.67
+6/5/2026,Desmond Hart,Client A7,Client F4,"52,080.3","52,182.1",101.8,Client visits,6/19/2026,$0.725,73.81
+6/8/2026,Desmond Hart,Home,Client A7,"52,195.4","52,269.2",73.8,Client visits and a supply run,6/19/2026,$0.725,53.51
+6/9/2026,Desmond Hart,Client E7,Client D4,"52,297.9","52,409.6",111.7,Client visits and a pharmacy pickup,6/19/2026,$0.725,80.98
+6/5/2026,Elena Vasquez,Client C2,Client A2,"18,613.7","18,718.2",104.5,Client visits,6/19/2026,$0.725,75.76
+6/18/2026,Alma Reyes,Client G2,Client F7,"41,403.4","41,448.3",44.9,Client visits,6/26/2026,$0.725,32.55
+6/16/2026,Bernard Osei,Client C4,Client E4,,,105.7,Client visits and a supply run,6/26/2026,$0.725,76.63
+6/18/2026,Bernard Osei,Client G2,Client D2,,,103.9,Client visits and a pharmacy pickup,6/26/2026,$0.725,75.33
+6/12/2026,Carla Mendes,Client B7,Client F4,"31,196.0","31,273.9",77.9,Client visits,6/26/2026,$0.725,56.48
+6/15/2026,Elena Vasquez,Client A7,Client F7,"18,747.3","18,817.6",70.3,Client visits,6/26/2026,$0.725,50.97
+6/16/2026,Elena Vasquez,Client G2,Client G7,"18,829.3","18,880.8",51.5,Client visits,6/26/2026,$0.725,37.34
+6/23/2026,Alma Reyes,Home,Client G2,"41,466.6","41,573.4",106.8,Client visits,7/3/2026,$0.725,77.43
+6/25/2026,Alma Reyes,Client H4,Client G2,"41,591.6","41,639.3",47.7,Client visits and a pharmacy pickup,7/3/2026,$0.725,34.58
+6/19/2026,Bernard Osei,Client G7,Client D7,,,69.7,Client visits and a pharmacy pickup,7/3/2026,$0.725,50.53
+6/25/2026,Bernard Osei,Client E7,Client B7,,,68.3,Client visits,7/3/2026,$0.725,49.52
+6/22/2026,Carla Mendes,Client B4,Client F4,"31,283.3","31,330.9",47.6,Client visits,7/3/2026,$0.725,34.51
+6/25/2026,Carla Mendes,Client D4,Client B7,"31,352.5","31,406.7",54.2,Client visits,7/3/2026,$0.725,39.30
+6/22/2026,Desmond Hart,Client G2,Client E4,"52,423.3","52,467.7",44.4,Client visits and a pharmacy pickup,7/3/2026,$0.725,32.19
+6/24/2026,Desmond Hart,Client H2,Client B7,"52,471.9","52,512.3",40.4,Client visits,7/3/2026,$0.725,29.29
+7/1/2026,Alma Reyes,Client G2,Client B2,"41,668.6","41,769.4",100.8,Client visits and a supply run,7/10/2026,$0.725,73.08
+7/1/2026,Bernard Osei,Client E7,Client A2,,,108.5,Client visits,7/10/2026,$0.725,78.66
+6/26/2026,Carla Mendes,Office,Client H2,"31,419.1","31,515.0",95.9,"Team meeting, then client visits",7/10/2026,$0.725,69.53
+6/29/2026,Carla Mendes,Office,Client D7,"31,534.5","31,625.4",90.9,"Team meeting, then client visits",7/10/2026,$0.725,65.90
+6/30/2026,Carla Mendes,Client B4,Client E2,"31,641.0","31,694.3",53.3,Client visits and a supply run,7/10/2026,$0.725,38.64
+7/1/2026,Carla Mendes,Office,Client G4,"31,705.3","31,804.5",99.2,"Team meeting, then client visits",7/10/2026,$0.725,71.92
+7/1/2026,Desmond Hart,Client A2,Client D7,"52,525.2","52,627.4",102.2,Client visits,7/10/2026,$0.725,74.10
+6/30/2026,Elena Vasquez,Client F7,Client C4,"18,890.5","18,935.7",45.2,Client visits,7/10/2026,$0.725,32.77
+7/1/2026,Elena Vasquez,Client C7,Client A4,"18,942.1","19,002.9",60.8,Client visits and a supply run,7/10/2026,$0.725,44.08
+7/6/2026,Alma Reyes,Client C4,Client D4,"41,786.3","41,856.2",69.9,,7/17/2026,$0.725,50.68
+7/7/2026,Alma Reyes,Client E7,Client B4,"41,876.3","41,939.2",62.9,Client visits,7/17/2026,$0.725,45.60
+7/3/2026,Bernard Osei,Client B4,Client D7,,,95.5,Client visits,7/17/2026,$0.725,69.24
+7/8/2026,Bernard Osei,Office,Client F7,,,63.9,Client visits and a supply run,7/17/2026,$0.725,46.33
+7/9/2026,Bernard Osei,Office,Client G7,,,92.4,"Team meeting, then client visits",7/17/2026,$0.725,66.99
+7/6/2026,Carla Mendes,Client A7,Client B4,"31,819.8","31,919.0",109.2,Client visits and a pharmacy pickup,7/17/2026,$0.725,79.17
+7/9/2026,Carla Mendes,Office,Client F4,"31,932.7","31,985.3",52.6,"Team meeting, then client visits",7/17/2026,$0.725,38.14
+7/8/2026,Desmond Hart,Client C4,Client G7,"52,649.5","52,733.4",83.9,Client visits,7/17/2026,$0.725,60.83
+7/8/2026,Desmond Hart,Client G7,Client D7,"52,692.2","52,757.7",65.5,Client visits,7/17/2026,$0.725,47.49
+7/3/2026,Elena Vasquez,Client E7,Client D4,"19,028.3","19,119.6",91.3,Client visits,7/17/2026,$0.725,66.19
+7/7/2026,Elena Vasquez,Client A4,Client C7,"19,132.0","19,196.1",64.1,Client visits and a supply run,7/17/2026,$0.725,46.47
+7/14/2026,Bernard Osei,Office,Client E7,,,105.3,"Team meeting, then client visits",7/24/2026,$0.725,76.34
+7/16/2026,Bernard Osei,Home,Client G4,,,88.8,Client visits,7/24/2026,$0.725,64.38
+7/13/2026,Desmond Hart,Client G7,Client E2,"52,809.6","52,867.1",57.5,Client visits and a supply run,7/24/2026,$0.725,41.69
+7/14/2026,Desmond Hart,Client F2,Client A2,"52,876.7","52,980.1",103.4,Client visits and a supply run,7/24/2026,$0.725,74.97
+7/13/2026,Elena Vasquez,Client H7,Client B2,"19,209.4","19,281.3",71.9,Client visits,7/24/2026,$0.725,52.13
+7/14/2026,Elena Vasquez,Home,Client D7,"19,294.7","19,383.4",88.7,Client visits,7/24/2026,$0.725,64.31
+7/20/2026,Alma Reyes,Client A4,Client E7,"41,958.6","42,048.3",89.7,Client visits,7/31/2026,$0.725,65.03
+7/21/2026,Desmond Hart,Client F7,Client D2,"52,989.8","53,056.1",66.3,Client visits and a pharmacy pickup,7/31/2026,$0.725,48.07
+7/27/2026,Alma Reyes,Client B2,Client H2,"42,076.4","42,133.4",57.0,Client visits and a supply run,8/7/2026,$0.760,43.32
+7/29/2026,Alma Reyes,Client G2,Client F4,"42,154.4","42,238.6",84.2,Client visits,8/7/2026,$0.760,63.99
+7/27/2026,Bernard Osei,Client F7,Client C7,,,82.8,Client visits,8/7/2026,$0.760,62.93
+7/30/2026,Bernard Osei,Client E7,Client B4,,,77.9,Client visits,8/7/2026,$0.760,59.20
+7/27/2026,Carla Mendes,Client B2,Client E7,"32,004.0","32,062.6",58.6,Client visits,8/7/2026,$0.760,44.54
+7/27/2026,Elena Vasquez,Client H7,Client C4,"19,395.0","19,456.0",61.0,Client visits,8/7/2026,$0.760,46.36
+7/29/2026,Elena Vasquez,Client G7,Client D7,"19,470.1","19,565.0",94.9,Client visits,8/7/2026,$0.760,72.12
+6/5/2026,Frankie Lund,Client G7,Client B2,"67,305.9","67,391.2",85.3,Client visits,8/7/2026,$0.760,64.83
+6/18/2026,Frankie Lund,Office,Client F2,"67,420.1","67,506.6",86.5,"Team meeting, then client visits",8/7/2026,$0.760,65.74
+6/22/2026,Frankie Lund,Client F7,Client G4,"67,526.3","67,623.0",96.7,Client visits,8/7/2026,$0.760,73.49
+6/24/2026,Frankie Lund,Client A4,Client H2,"67,636.1","67,717.0",80.9,Client visits and a pharmacy pickup,8/7/2026,$0.760,61.48
+6/25/2026,Frankie Lund,Client A7,Client B2,"67,736.1","67,774.4",38.3,Client visits,8/7/2026,$0.760,29.11
+6/26/2026,Frankie Lund,Client D7,Client C4,"67,789.5","67,882.0",92.5,Client visits and a pharmacy pickup,8/7/2026,$0.760,70.30
+6/29/2026,Frankie Lund,Office,Client F4,"67,892.1","67,933.8",41.7,Client visits,8/7/2026,$0.760,31.69
+6/30/2026,Frankie Lund,Client E4,Client F2,"67,938.7","67,987.6",48.9,Client visits,8/7/2026,$0.760,37.16
+7/7/2026,Frankie Lund,Client F7,Client G7,"68,010.6","68,074.7",64.1,Client visits,8/7/2026,$0.760,48.72
+7/14/2026,Frankie Lund,Office,Client E4,"68,086.8","68,133.0",46.2,"Team meeting, then client visits",8/7/2026,$0.760,35.11
+7/15/2026,Frankie Lund,Client D7,Client E4,"68,151.7","68,220.4",68.7,Client visits,8/7/2026,$0.760,52.21
+7/21/2026,Frankie Lund,Client E2,Client D7,"68,228.4","68,280.1",51.7,Client visits,8/7/2026,$0.760,39.29
+7/22/2026,Frankie Lund,Client C4,Client C7,"68,286.5","68,337.4",50.9,Client visits and a pharmacy pickup,8/7/2026,$0.760,38.68
+7/24/2026,Frankie Lund,Client G2,Client E4,"68,360.7","68,431.1",70.4,Client visits,8/7/2026,$0.760,53.50
+8/6/2026,Alma Reyes,Client E7,Client A7,"42,247.8","42,287.8",40.0,Client visits,8/14/2026,$0.760,30.40
+7/31/2026,Bernard Osei,Client E7,Client D4,,,40.6,Client visits,8/14/2026,$0.760,30.86
+8/3/2026,Carla Mendes,Office,Client E4,"32,066.8","32,134.4",67.6,"Team meeting, then client visits",8/14/2026,$0.760,51.38
+8/6/2026,Desmond Hart,Client D4,Client C7,"53,065.9","53,111.0",45.1,Client visits,8/14/2026,$0.760,34.28
+8/11/2026,Alma Reyes,Client E4,Client C7,"42,304.7","42,391.7",87.0,Client visits and a pharmacy pickup,8/21/2026,$0.760,66.12
+8/12/2026,Alma Reyes,Client F4,Client H7,"42,404.4","42,511.5",107.1,Client visits,8/21/2026,$0.760,81.40
+8/13/2026,Bernard Osei,Client B4,Client G4,,,86.7,Client visits and a pharmacy pickup,8/21/2026,$0.760,65.89
+8/10/2026,Desmond Hart,Client G4,Client E4,"53,121.5","53,228.1",106.6,Client visits and a pharmacy pickup,8/21/2026,$0.760,81.02
+8/11/2026,Desmond Hart,Client E7,Client D7,"53,253.1","53,327.6",74.5,Client visits and a supply run,8/21/2026,$0.760,56.62
+8/12/2026,Elena Vasquez,Client G4,Client H7,"19,595.0","19,703.1",108.1,Client visits,8/21/2026,$0.760,82.16
+8/12/2026,Elena Vasquez,Client G4,Client H7,"19,595.0","19,703.1",108.1,Client visits,8/21/2026,$0.760,82.16
+8/14/2026,Carla Mendes,Client D4,Client H7,"32,162.9","32,213.2",50.3,Client visits,8/28/2026,$0.760,38.23
+</script>
+<script id="samplesets" type="text/plain">From,To,Rate per mile
+1/1/2026,6/30/2026,$0.725
+7/1/2026,12/31/2026,$0.760
+</script>
+<script>
 document.getElementById("copy").addEventListener("click",function(){var t=document.getElementById("code").textContent;
 if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){document.getElementById("ok").textContent=" copied"})}
 else{var r=document.createRange();r.selectNodeContents(document.getElementById("code"));var s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand("copy");document.getElementById("ok").textContent=" copied"}});
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+/* The preview runs the SAME code printed on this page (the <pre id="code"> block = mileage.gs, byte for byte). */
+var ENGINE=null;
+function engine(){ if(!ENGINE){ ENGINE=new Function($("code").textContent+"\nreturn MILEAGE;")(); } return ENGINE; }
+function parseCSV(t){var rows=[],row=[],f="",q=false;for(var i=0;i<t.length;i++){var c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else{if(c==='"')q=true;else if(c===","){row.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f=""}else f+=c}}
+  if(f!==""||row.length){row.push(f);rows.push(row)} return rows;}
+var tripsText=null,setsText=null,last=null;
+function table(cols,rows){
+  if(!rows.length)return '<p class="none">None.</p>';
+  var h="<table><thead><tr>"+cols.map(function(c){return "<th"+(c.r?' class="r"':"")+">"+c.h+"</th>"}).join("")+"</tr></thead><tbody>";
+  rows.forEach(function(r){h+="<tr>"+cols.map(function(c,i){return '<td class="'+(c.r?"r":"")+(c.k?" key":"")+(c.w?" why":"")+'">'+r[i]+"</td>"}).join("")+"</tr>"});
+  return h+"</tbody></table>";
+}
+function plural(n,w){return n+" "+w+(n===1?"":"s")}
+function render(){
+  var M=engine(), err=$("err"); err.style.display="none";
+  if(tripsText===null){err.textContent="Load a Trips CSV first, or press “Try the sample business”.";err.style.display="block";return;}
+  var R=last=M.run(parseCSV(tripsText),setsText===null?null:parseCSV(setsText));
+  var T=R.totals, money=M.money, ok=R.trust==="OK";
+  $("out").classList.remove("hidden");
+  $("csv").disabled=$("print").disabled=false;
+  var b=$("banner"); b.className="banner fade "+(ok?"ok":"bad");
+  $("bic").textContent=ok?"✓":"!";
+  $("btitle").textContent=ok?"OK — every count below re-adds":R.trust;
+  $("bwhy").textContent=ok?(T.checked+" of "+T.rowsIn+" rows checked; "+T.excluded+" set aside, "+T.refused+" refused — all named below."):R.trustReasons.join(" · ");
+  $("k_checked").textContent=T.checked;
+  $("k_checkedd").textContent=M.milesStr(T.miles)+" miles · of "+T.rowsIn+" rows";
+  $("k_owed").textContent=money(T.owed);
+  $("k_owedd").textContent="rate for the date driven";
+  $("k_paid").textContent=money(T.paid);
+  $("k_paidd").textContent=T.paid>=T.owed?("overpaid overall "+money(T.paid-T.owed)):("underpaid overall "+money(T.owed-T.paid));
+  $("k_under").textContent=money(T.underpaid);
+  $("k_over").textContent=money(T.overpaid);
+  $("k_mism").textContent=T.mismatched;
+  $("k_mismd").textContent="paid on rows not checked "+money(T.paidNotChecked);
+  $("t_emp").innerHTML=table([{h:"Employee",k:1},{h:"Trips",r:1},{h:"Miles",r:1},{h:"Owed",r:1},{h:"Paid",r:1},{h:"Paid − owed",r:1}],
+    R.employees.map(function(e){var tag=e.diff>0?'<span class="tag over">overpaid</span>':e.diff<0?'<span class="tag under">underpaid</span>':'<span class="tag even">even</span>';
+      return [esc(e.employee),e.trips,M.milesStr(e.miles),money(e.owed),money(e.paid),(e.diff>0?"+":"")+money(e.diff)+" "+tag]}));
+  $("n_emp").textContent=plural(R.employees.length,"driver");
+  $("t_mism").innerHTML=table([{h:"Row"},{h:"Employee",k:1},{h:"Date driven"},{h:"Miles",r:1},{h:"Owed → paid",r:1},{h:"Why",w:1}],
+    R.mismatches.map(function(c){return ['<span class="mono">row '+c.row+"</span>",esc(c.employee),c.date,M.milesStr(c.miles),money(c.owed)+" → "+money(c.paid),esc(c.note)]}));
+  $("n_mism").textContent=plural(R.mismatches.length,"trip");
+  var setRows=R.excluded.map(function(e){return ['<span class="mono">row '+e.row+"</span>",esc(e.employee),'<span class="tag set">set aside</span> '+esc(e.reason)]})
+    .concat(R.refused.map(function(e){return ['<span class="mono">row '+e.row+"</span>",esc(e.employee),'<span class="tag ref">refused</span> '+esc(e.reason)]}))
+    .concat(R.rates.refusals.map(function(e){return ['<span class="mono">Settings row '+e.row+"</span>","",'<span class="tag ref">refused</span> '+esc(e.reason)]}));
+  $("t_set").innerHTML=table([{h:"Row"},{h:"Employee",k:1},{h:"What happened",w:1}],setRows);
+  $("n_set").textContent=plural(setRows.length,"row");
+  var tr=R.trustReasons, has=function(s){return tr.some(function(x){return x.indexOf(s)>=0})};
+  var checks=[["rows add up ("+T.rowsIn+" = "+T.checked+" + "+T.excluded+" + "+T.refused+")",R.recon.ok],["money re-adds by trip and by person",R.recon.readdOK],
+    ["header rows readable",!has("header row unreadable")],["rate table readable",!R.rates.bad],["refused ≤ 10% of rows",!has("more than 10%")]];
+  $("selfaudit").innerHTML='<div class="audit">'+checks.map(function(c){return '<span class="'+(c[1]?"ok":"no")+'">'+(c[1]?"✓ ":"✗ ")+esc(c[0])+"</span>"}).join("")+"</div>";
+  $("rates").textContent="Rates used: "+R.rates.ranges.map(function(x){return x.from+" → "+x.to+" at "+M.rateStr(x.mills)+"/mi"}).join(" · ")+(R.rates.usedDefault?" (no Settings: the 2026 IRS business rates)":"");
+  // signature: trips on the line
+  var cnt=[0,0,0,0,0,0,0,0,0,0,0,0], bad=[0,0,0,0,0,0,0,0,0,0,0,0], other=0;
+  R.trips.forEach(function(t){ if(t.date.slice(0,4)==="2026"){var m=+t.date.slice(5,7)-1;cnt[m]++; if(t.paid!==t.owed)bad[m]++;} else other++; });
+  for(var i=0;i<12;i++){ var st=$("st"+i); st.classList.toggle("miss",bad[i]>0);
+    $("sc"+i).innerHTML=cnt[i]?("<b>"+cnt[i]+"</b>trip"+(cnt[i]===1?"":"s")+(bad[i]?'<span class="flag">'+bad[i]+" wrong</span>":"")):""; }
+  $("mapnote").textContent=T.checked+" checked trips on the line"+(other?(" ("+other+" outside 2026)"):"")+"; red rings = months with trips paid the wrong amount — "+T.mismatched+" in all, mostly 72.5¢ paid for miles driven after the July 1 change.";
+  if(R.mismatches.length===0)$("mapnote").textContent=T.checked+" checked trips on the line; every one paid at the rate for its date.";
+}
+function jump(){ if(window.innerWidth<900){ var o=$("out"); if(o&&o.scrollIntoView)o.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}); } }
+function loaded(which,name,text){
+  $(which==="t"?"sttrips":"stsets").textContent="✓ "+name+" · "+Math.max(0,text.trim().split(/\r?\n/).length-1)+" rows";
+  $(which==="t"?"droptrips":"dropsets").classList.add("loaded");
+  $("run").disabled=tripsText===null;
+  $("status").textContent=tripsText===null?"Now load the Trips file.":"Ready — press “Check my files”.";
+}
+function hook(input,drop,which){
+  var read=function(f){var rd=new FileReader();rd.onload=function(){ if(which==="t")tripsText=rd.result; else setsText=rd.result; loaded(which,f.name,rd.result); };rd.readAsText(f);};
+  $(input).addEventListener("change",function(e){var f=e.target.files[0];if(f)read(f)});
+  ["dragenter","dragover"].forEach(function(ev){$(drop).addEventListener(ev,function(e){e.preventDefault();$(drop).classList.add("over")})});
+  ["dragleave","drop"].forEach(function(ev){$(drop).addEventListener(ev,function(e){e.preventDefault();$(drop).classList.remove("over")})});
+  $(drop).addEventListener("drop",function(e){var f=e.dataTransfer&&e.dataTransfer.files[0];if(f)read(f)});
+}
+hook("ftrips","droptrips","t"); hook("fsets","dropsets","s");
+$("sample").addEventListener("click",function(){
+  tripsText=$("sampletrips").textContent; setsText=$("samplesets").textContent;
+  loaded("t","sample_trips.csv",tripsText); loaded("s","sample_settings.csv",setsText);
+  $("status").textContent="Sample: Fernhollow Home Care (fictional) · 87 trips · 6 drivers · the same two CSVs that ship in the zip.";
+  render(); jump();
+});
+$("run").addEventListener("click",function(){ render(); jump(); });
+$("csv").addEventListener("click",function(){ if(!last)return; var M=engine(), rows=[["finding","row","employee","date driven","miles","owed","paid","detail"]];
+  last.mismatches.forEach(function(c){rows.push(["paid the wrong amount",c.row,c.employee,c.date,M.milesStr(c.miles),M.money(c.owed),M.money(c.paid),c.note])});
+  last.excluded.forEach(function(e){rows.push(["set aside",e.row,e.employee,"","","","",e.reason])});
+  last.refused.forEach(function(e){rows.push(["refused",e.row,e.employee,"","","","",e.reason])});
+  last.employees.forEach(function(e){rows.push(["by person","",e.employee,"",M.milesStr(e.miles),M.money(e.owed),M.money(e.paid),"paid − owed "+M.money(e.diff)])});
+  var blob=new Blob([rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n")+"\n"],{type:"text/csv"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mileage-findings.csv";document.body.appendChild(a);a.click();a.remove(); });
+$("print").addEventListener("click",function(){window.print()});
+$("theme").addEventListener("click",function(){var d=document.documentElement;
+  d.dataset.theme=(d.dataset.theme==="dark"||(!d.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches))?"light":"dark";});
+window.__mileageRun=function(){return last;};
+})();
 </script></body></html>
