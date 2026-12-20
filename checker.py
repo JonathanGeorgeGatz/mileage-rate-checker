@@ -129,7 +129,7 @@ def check(trips, settings):
                 aside.append({"row": n, "employee": emp, "reason": "rate table unreadable — nothing priced"}); continue
             rate = next((x[2] for x in ranges if x[0] <= d <= x[1]), None)
             if rate is None:
-                aside.append({"row": n, "employee": emp, "reason": "no rate in Settings covers " + d}); continue
+                aside.append({"row": n, "employee": emp, "reason": ("driven " + d + ": the built-in 2026 IRS rates end Dec 31, 2026; add a Settings row with the IRS rate for " + d[:4]) if (used_default and d > "2026-12-31") else ("no rate in Settings covers " + d)}); continue
             rp = a_rate(r[rate_paid_col]) if 0 <= rate_paid_col < len(r) else None
             exact = miles * rate * 100                                   # exact cents
             owed = int(exact) + (1 if exact - int(exact) >= Fraction(1, 2) else 0)

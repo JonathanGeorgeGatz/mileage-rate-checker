@@ -314,10 +314,11 @@ footer a{color:var(--mute)}
 <li><b>Extensions → Apps Script</b>, delete what is there, paste the code below, save.</li>
 <li>Reload the sheet. Use <b>Mileage → Check mileage</b>. It writes a tab called <code>Mileage Check</code>.</li>
 </ol></div>
+<div class="card" style="margin-top:18px;padding:14px 18px"><p style="margin:0"><b>Driving in 2027?</b> As of December 20, 2026 the IRS has not announced the 2027 business rate. Trips dated January 1, 2027 or later are set aside with that reason until you add a Settings row (From 1/1/2027, To 12/31/2027, Rate per mile). This page will add the 2027 rate as soon as the IRS publishes it.</p></div>
 <div class="warnplate"><span class="ic">!</span><p>If the report's first line says <b>DO NOT TRUST THESE MILEAGE TOTALS</b>, believe it — a header row was unreadable, the rate table was unreadable (then nothing is priced), the rows didn't add up, the money didn't re-add by trip and by person, or more than 10% of rows were refused. The reason is printed beside it.</p></div>
 
 <div class="sign"><span class="num o">{ }</span><h2>The code (mileage.gs)</h2><span class="to">paste into Extensions → Apps Script</span></div>
-<div class="codebar"><span class="fn">mileage.gs · 16,361 characters</span><span class="sp" style="flex:1"></span><button class="btn go" id="copy">Copy the code</button><small id="ok"></small></div>
+<div class="codebar"><span class="fn">mileage.gs · 16,719 characters</span><span class="sp" style="flex:1"></span><button class="btn go" id="copy">Copy the code</button><small id="ok"></small></div>
 <pre id="code">/* ============================================================================
    THE MILEAGE RATE CHECKER — Build It With AI, Episode 30 (free giveaway)
    Google Sheets + Apps Script. It reads your own mileage log; it pays, sends and uploads nothing.
@@ -329,6 +330,8 @@ footer a{color:var(--mute)}
                 Leave Settings out and it uses the 2026 IRS business rates: 72.5 cents a mile for
                 Jan 1 – June 30, 2026 and 76 cents a mile on or after July 1, 2026
                 (IRS Notice 2026-10 as modified by Announcement 2026-11, July 13, 2026).
+                Trips driven in 2027 or later need a Settings row for that year's rate; until then they are
+                set aside with that reason, never priced at a guessed rate.
 
    The rule it applies: every trip is paid at the rate for the DATE IT WAS DRIVEN — never the date it was
    submitted or paid. Miles come from the odometer when both readings are there; typed miles that disagree
@@ -467,7 +470,7 @@ var MILEAGE = (function () {
         seen[key] = 1;
         var rate = RT.bad ? null : rateFor(RT.ranges, date);
         if (RT.bad) { excluded.push({ row: rn, employee: emp, reason: "rate table unreadable — nothing priced", paid: paid }); continue; }
-        if (rate == null) { excluded.push({ row: rn, employee: emp, reason: "no rate in Settings covers " + date, paid: paid }); continue; }
+        if (rate == null) { excluded.push({ row: rn, employee: emp, reason: (RT.usedDefault &amp;&amp; date &gt; "2026-12-31" ? "driven " + date + ": the built-in 2026 IRS rates end Dec 31, 2026; add a Settings row with the IRS rate for " + date.slice(0, 4) : "no rate in Settings covers " + date), paid: paid }); continue; }
         var rp = ratePaidCol &gt;= 0 ? mills(r[ratePaidCol]) : null;
         checked.push({ row: rn, employee: emp, key: fold(emp), date: date, from: norm(r[tm["from"]]), to: norm(r[tm["to"]]),
                        o1: o1, o2: o2, miles: miles, mills: rate, owed: owedCents(miles, rate), paid: paid, ratePaid: rp });

@@ -34,6 +34,8 @@ How to set it up (about five minutes)
 The rules it follows (SPEC.md has every one)
 --------------------------------------------
 - The rate is the one whose date range holds the DATE DRIVEN. A date no rate covers is set aside.
+- Trips driven in 2027 or later need a Settings row for that year's IRS rate (not announced as of
+  December 20, 2026). Until you add one they are set aside with that reason, never priced at a guess.
 - Miles: odometer end minus start when both are there. Typed miles that don't match are refused,
   with both numbers. Only typed miles, no odometer: the typed miles are used.
 - No employee, no business purpose, an unreadable date or amount: refused, with row and reason.

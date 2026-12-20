@@ -9,6 +9,8 @@
                 Leave Settings out and it uses the 2026 IRS business rates: 72.5 cents a mile for
                 Jan 1 – June 30, 2026 and 76 cents a mile on or after July 1, 2026
                 (IRS Notice 2026-10 as modified by Announcement 2026-11, July 13, 2026).
+                Trips driven in 2027 or later need a Settings row for that year's rate; until then they are
+                set aside with that reason, never priced at a guessed rate.
 
    The rule it applies: every trip is paid at the rate for the DATE IT WAS DRIVEN — never the date it was
    submitted or paid. Miles come from the odometer when both readings are there; typed miles that disagree
@@ -147,7 +149,7 @@ var MILEAGE = (function () {
         seen[key] = 1;
         var rate = RT.bad ? null : rateFor(RT.ranges, date);
         if (RT.bad) { excluded.push({ row: rn, employee: emp, reason: "rate table unreadable — nothing priced", paid: paid }); continue; }
-        if (rate == null) { excluded.push({ row: rn, employee: emp, reason: "no rate in Settings covers " + date, paid: paid }); continue; }
+        if (rate == null) { excluded.push({ row: rn, employee: emp, reason: (RT.usedDefault && date > "2026-12-31" ? "driven " + date + ": the built-in 2026 IRS rates end Dec 31, 2026; add a Settings row with the IRS rate for " + date.slice(0, 4) : "no rate in Settings covers " + date), paid: paid }); continue; }
         var rp = ratePaidCol >= 0 ? mills(r[ratePaidCol]) : null;
         checked.push({ row: rn, employee: emp, key: fold(emp), date: date, from: norm(r[tm["from"]]), to: norm(r[tm["to"]]),
                        o1: o1, o2: o2, miles: miles, mills: rate, owed: owedCents(miles, rate), paid: paid, ratePaid: rp });
